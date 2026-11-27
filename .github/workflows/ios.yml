@@ -82,7 +82,7 @@ jobs:
           PY
           openssl pkey -in "$RUNNER_TEMP/keys/AuthKey.p8" -noout && echo "API key OK"
 
-      - name: Archive (التوقيع التلقائي من Apple — لا يحتاج شهادات يدوية)
+      - name: Archive (بدون توقيع — التوقيع السحابي يتم عند الرفع)
         run: |
           cd ios/App
           if [ -d App.xcworkspace ]; then SRC="-workspace App.xcworkspace"; else SRC="-project App.xcodeproj"; fi
@@ -94,6 +94,7 @@ jobs:
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             PRODUCT_BUNDLE_IDENTIFIER=com.tggah.app \
             MARKETING_VERSION=1.0 TARGETED_DEVICE_FAMILY=1 CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             archive
