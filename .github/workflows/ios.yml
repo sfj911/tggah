@@ -7,7 +7,7 @@ on:
         description: نوع جهاز ماك في GitHub
         default: macos-latest
         type: choice
-        options: [macos-latest, macos-15, macos-26]
+        options: [macos-latest, macos-15, macos-26, macos-15-intel, macos-14]
 
 jobs:
   build:
