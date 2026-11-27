@@ -19,7 +19,7 @@ jobs:
 
       - name: Check Apple secrets
         env:
-          P8: ${{ secrets.ASC_KEY_P8_BASE64 }}
+          P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
           for v in TEAM_ID ASC_KEY_ID ASC_ISSUER_ID P8; do
             if [ -z "${!v}" ]; then echo "::error::السر $v غير مضاف في إعدادات المستودع"; exit 1; fi
@@ -46,9 +46,11 @@ jobs:
           /usr/libexec/PlistBuddy -c "Add :CFBundleDevelopmentRegion string ar" "$P"
 
       - name: App Store Connect API key
+        env:
+          P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
           mkdir -p "$RUNNER_TEMP/keys"
-          echo "${{ secrets.ASC_KEY_P8_BASE64 }}" | base64 --decode > "$RUNNER_TEMP/keys/AuthKey.p8"
+          printf '%s\n' "$P8" > "$RUNNER_TEMP/keys/AuthKey.p8"
 
       - name: Archive (التوقيع التلقائي من Apple — لا يحتاج شهادات يدوية)
         run: |
