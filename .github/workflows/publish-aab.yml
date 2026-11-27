@@ -1,0 +1,36 @@
+name: Publish store build (نسخة المتجر إلى فرع store-builds)
+
+# ينسخ ملف AAB/APK من تشغيل "Android Release" إلى فرع store-builds
+# حتى يمكن رفعه إلى Google Play مباشرة من المتصفح.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: رقم تشغيل Android Release
+        required: true
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: out
+
+      - name: Commit to store-builds branch
+        run: |
+          mkdir pub && cd pub
+          git init -q -b store-builds
+          cp ../out/taqqa-google-play-aab/*.aab ./app-release.aab
+          cp ../out/taqqa-huawei-apk/*.apk ./app-release.apk
+          ls -la
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add . && git commit -qm "store build from run ${{ inputs.run_id }}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" store-builds
