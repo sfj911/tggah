@@ -72,7 +72,7 @@ jobs:
             -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic \
             PRODUCT_BUNDLE_IDENTIFIER=com.tggah.app \
-            MARKETING_VERSION=1.0.0 CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            MARKETING_VERSION=1.0 TARGETED_DEVICE_FAMILY=1 CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             archive
 
       - name: Upload to App Store Connect (TestFlight)
