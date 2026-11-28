@@ -64,8 +64,24 @@
       const lines = T(c.innerText).split('\n').map(T).filter(Boolean);
       const cls = lines.find(l => /^(أول|اول|ثاني|ثالث|رابع|خامس|سادس)/.test(l)) || '';
       const subject = lines.filter(l => l !== cls && !/رصد|حضور/.test(l)).join(' ');
-      return { el: c, id: c.dataset.lectureId || '', day: +c.dataset.day || 0, period, subject, cls, pending: c.classList.contains('no-lesson') };
+      const sc = (c.querySelector('.schedule-card') || {}).className || '';
+      return { el: c, id: (+c.dataset.day || 0) + '|' + period + '|' + norm(subject) + '|' + norm(cls), day: +c.dataset.day || 0, period, subject, cls, pending: c.classList.contains('no-lesson') || /waiting|incomplete/.test(sc) };
     });
+  }
+  const weekText = () => (document.body.innerText.match(/\d{4}\/\d{2}\/\d{2}\s*-\s*\d{4}\/\d{2}\/\d{2}/) || [''])[0].replace(/\s+/g, '');
+  async function ensureWeek(st) {
+    if (!st.week) return true;
+    for (let k = 0; k < 6; k++) {
+      const cur = weekText();
+      if (cur === st.week) return true;
+      const label = cur && cur < st.week ? 'الأسبوع التالي' : 'الأسبوع السابق';
+      const a = [...document.querySelectorAll('a,button')].find(b => vis(b) && (T(b.innerText) === label || T(b.getAttribute('title')) === label || T(b.getAttribute('aria-label')) === label));
+      if (!a) return false;
+      a.click();
+      await waitFor(() => weekText() && weekText() !== cur, 8000);
+      await sleep(600);
+    }
+    return weekText() === st.week;
   }
   function pendingPlans() { try { const p = JSON.parse(localStorage.getItem('stx_taqa_transfer_pending') || 'null'); return p && Date.now() - p.at < 4 * 3600e3 ? p : null; } catch (_) { return null; } }
   function planFor(item) {
@@ -75,16 +91,17 @@
     return same.find(q => DAYS.indexOf(q.day) === item.day && (+q.period === item.period || !q.period)) || null;
   }
   function startWeek(dry) {
-    const list = cards().filter(c => c.pending && c.id);
+    const list = cards().filter(c => c.pending);
     if (!list.length) { ui('✓ لا توجد حصص بانتظار الإعداد في هذا الأسبوع.', [['إغلاق', () => panel.style.display = 'none']]); return; }
     const queue = list.map(c => { const pl = planFor(c); return { id: c.id, day: c.day, period: c.period, subject: c.subject, cls: c.cls, title: pl ? T(pl.title) : '', plan: pl || null, status: 'todo' }; });
     const rows = queue.map(q => `<li>${esc(DAYS[q.day] || '')} — الحصة ${esc(ORD[q.period - 1] || q.period)}: <b>${esc(q.subject)}</b> ${esc(q.cls)}<br><small>${q.title ? 'الدرس: ' + esc(q.title) + ' (من تحضير طقّة)' : 'الدرس التالي في مقرر مدرستي'}</small></li>`).join('');
     ui(`سيُحضَّر <b>${queue.length}</b> حصة ${dry ? '<b>(تجربة بدون حفظ)</b>' : 'وتُحفظ في مدرستي'}:<ol style="margin:6px 0;padding-inline-start:20px">${rows}</ol><small>لكل حصة: الدرس والأهداف والمحتوى الرقمي والنصوص والاستراتيجيات والوسائل ونشاط من بنك مدرستي. راجعها بعد الانتهاء من الجدول.</small>`, [
-      [dry ? 'ابدأ التجربة' : '✅ اعتماد وبدء التحضير', () => { save({ v: 1, dry: !!dry, queue, i: 0, at: Date.now(), home: location.href }); run(); }, true],
+      [dry ? 'ابدأ التجربة' : '✅ اعتماد وبدء التحضير', () => { save({ v: 1, dry: !!dry, queue, i: 0, at: Date.now(), home: location.href, week: weekText() }); run(); }, true],
       ['إلغاء', () => { panel.style.display = 'none'; }]
     ]);
   }
   async function onSchedule(st) {
+    if (!(await ensureWeek(st))) { pause(st, 'لم أستطع الرجوع إلى أسبوع التحضير في الجدول. افتحه يدويًا ثم اضغط «متابعة».'); return; }
     // تحديث حالة العنصر السابق بعد الحفظ
     const prev = st.queue[st.i];
     if (prev && prev.status === 'saving') {
