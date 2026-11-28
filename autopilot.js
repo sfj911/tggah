@@ -147,24 +147,39 @@
     }
     throw Error('انتهت دروس المقرر أو تعذر اختيار الدرس.');
   }
-  async function pickActivity() {
-    const open = [...document.querySelectorAll('button,a')].find(b => vis(b) && T(b.innerText) === 'إضافة نشاط');
+  // يختار تكليفًا جاهزًا من بنوك مدرستي بالترتيب: نشاط ← إثراء ← واجب ← اختبار
+  async function backToForm() {
+    const back = [...document.querySelectorAll('button')].find(b => vis(b) && T(b.innerText) === 'عودة');
+    if (back) { back.click(); await sleep(700); }
+  }
+  async function pickFromBank(label) {
+    const open = [...document.querySelectorAll('#LessonForm button, #LessonForm a, button, a')].find(b => vis(b) && T(b.innerText) === label);
     if (!open) return false;
     open.click();
-    const sel = await waitFor(() => [...document.querySelectorAll('a.selectProject')].find(vis), 12000);
-    if (!sel) { const back = [...document.querySelectorAll('button')].find(b => vis(b) && T(b.innerText) === 'عودة'); back && back.click(); return false; }
+    const sel = await waitFor(() => {
+      const s = [...document.querySelectorAll('a,button')].find(b => vis(b) && /^اختيار (النشاط|الإثراء|الاثراء|الواجب|الاختبار)/.test(T(b.innerText)));
+      if (s) return s;
+      if (/لا ?يوجد/.test(document.body.innerText) && [...document.querySelectorAll('button')].some(b => vis(b) && T(b.innerText) === 'عودة')) return 'empty';
+      return null;
+    }, 12000);
+    if (!sel || sel === 'empty') { await backToForm(); return false; }
     sel.click();
-    const modal = await waitFor(() => [...document.querySelectorAll('.modal')].find(m => vis(m) && /selectProjectForm|modal/.test(m.id + ' ' + m.className) && m.querySelector('form,button')), 8000);
-    if (!modal) return false;
-    await sleep(600);
-    const ok = [...modal.querySelectorAll('button,input[type=submit],a.btn')].find(b => vis(b) && /حفظ|إضافة|اضافة|اختيار|تأكيد|تاكيد|موافق/.test(T(b.innerText || b.value)) && !/إلغاء|الغاء|إغلاق/.test(T(b.innerText || b.value)));
-    if (!ok) return false;
+    const modal = await waitFor(() => [...document.querySelectorAll('.modal')].find(m => getComputedStyle(m).display !== 'none' && vis(m)), 8000);
+    if (!modal) { await sleep(1500); await backToForm(); return true; }
+    await sleep(700);
+    const ok = [...modal.querySelectorAll('button,input[type=submit],a.btn')].find(b => vis(b) && /حفظ|إضافة|اضافة|اختيار|تأكيد|تاكيد|موافق|إسناد|اسناد/.test(T(b.innerText || b.value)) && !/إلغاء|الغاء|إغلاق|اغلاق/.test(T(b.innerText || b.value)));
+    if (!ok) { const x = modal.querySelector('.close,[data-dismiss=modal],[data-bs-dismiss=modal],.btn-close'); x && x.click(); await backToForm(); return false; }
     ok.click();
-    await waitFor(() => !vis(modal), 8000);
+    await waitFor(() => getComputedStyle(modal).display === 'none' || !vis(modal), 8000);
     await sleep(800);
-    const back = [...document.querySelectorAll('button')].find(b => vis(b) && T(b.innerText) === 'عودة');
-    if (back) { back.click(); await sleep(600); }
+    await backToForm();
     return true;
+  }
+  async function pickActivity() {
+    for (const label of ['إضافة نشاط', 'إضافة إثراء', 'إضافة واجب', 'إضافة اختبار']) {
+      if (await pickFromBank(label)) return label.replace('إضافة ', '');
+    }
+    return false;
   }
   async function onLesson(st) {
     const it = st.queue[st.i];
@@ -199,7 +214,7 @@
       checkByLabels('teachingTools', full.tools || []);
       ui(`(${st.i + 1}/${st.queue.length}) ${esc(it.subject)}: إضافة نشاط من بنك مدرستي…`);
       const act = await pickActivity();
-      if (!act) { pause(st, 'عُبّئ الدرس، لكن تعذّر اختيار نشاط من البنك تلقائيًا. أضف نشاطًا أو إثراء يدويًا ثم اضغط «متابعة».', true); return; }
+      if (!act) { pause(st, 'عُبّئ الدرس كاملًا، لكن بنوك مدرستي (الأنشطة والإثراءات والواجبات والاختبارات) فارغة لهذا الدرس، ومدرستي تشترط تكليفًا واحدًا. أضف تكليفًا بنفسك من أسفل الصفحة (يتطلب إقراراتك)، ثم اضغط «حفظ وإنهاء ثم متابعة».', true); return; }
       const p = prog(); p[norm(it.subject) + '|' + norm(it.cls)] = { u: pick.u, l: pick.l, name: pick.name }; setProg(p);
       if (st.dry) { it.status = 'saving'; save(st); ui(`✓ (تجربة) عُبّئت حصة ${esc(it.subject)} «${esc(pick.name)}» بدون حفظ. راجع الصفحة.`, [['التالي (بدون حفظ)', () => { location.href = st.home; }, true], ['⏹ إيقاف', () => { clear(); panel.style.display = 'none'; }]]); return; }
       await finishSave(st);
