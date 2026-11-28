@@ -12,7 +12,7 @@
   const vis = e => !!(e && (e.offsetParent || e.getClientRects().length));
   const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس'];
   const EXTRAS = ['نشاط', 'إثراء', 'واجب', 'اختبار'];
-  const CAT = 'tq_course_catalog_v1';
+  const CAT = 'tq_course_catalog_v2';
   const catAll = () => { try { return JSON.parse(localStorage.getItem(CAT) || '{}'); } catch (_) { return {}; } };
   const catSet = (k, v) => { const c = catAll(); c[k] = { at: Date.now(), lessons: v }; try { localStorage.setItem(CAT, JSON.stringify(c)); } catch (_) { /* ممتلئ: نكتفي بالذاكرة */ } };
   const catGet = k => { const c = catAll()[k]; return c && Date.now() - c.at < 7 * 864e5 ? c.lessons : null; };
@@ -182,7 +182,11 @@
     }
     const s = model.sel[c.id] || { on: true, extras: [] };
     const lessons = model.cats[c.key] || [];
-    const opts = lessons.length ? lessons.map(l => `<option value="${esc(l.id)}" ${l.id === s.lessonId ? 'selected' : ''}>${esc(l.name)}</option>`).join('') : '<option value="">الدرس التالي تلقائيًا</option>';
+    let opts = '<option value="">الدرس التالي تلقائيًا</option>';
+    if (lessons.length) {
+      const groups = []; for (const l of lessons) { const g = groups[groups.length - 1]; if (g && g.u === (l.unit || '')) g.l.push(l); else groups.push({ u: l.unit || '', l: [l] }); }
+      opts = groups.map(g => `<optgroup label="${esc(g.u || 'الدروس')}">${g.l.map(l => `<option value="${esc(l.id)}" ${l.id === s.lessonId ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</optgroup>`).join('');
+    }
     return `<div class="c ${s.on ? '' : 'off'}" data-id="${esc(c.id)}"><div class="t"><label><input type="checkbox" data-c="on" ${s.on ? 'checked' : ''}> ${esc(short(c.subject))} <small>${esc(c.cls)}</small></label><span class="st no">غير محضّرة</span></div>
       <div style="font-size:12px;color:#6B7280">الحصة ${c.period}${s.plan ? ' • من تحضير طقّة' : ''}</div>
       <select data-c="lesson">${lessons.length && !s.lessonId ? '<option value="">— اختر الدرس —</option>' : ''}${opts}</select>

@@ -221,15 +221,15 @@
     if (!sid) return null;
     const get = async id => { const r = await fetch('/Teacher/Lessons/DrawTreeToClassLesson?schoolId=' + encodeURIComponent(sid) + '&id=' + encodeURIComponent(id) + '&_=' + Date.now(), { credentials: 'include' }); const j = await r.json(); return Array.isArray(j && j.obj) ? j.obj : []; };
     const out = [];
-    const walk = async (id, path, depth) => {
+    const walk = async (id, path, depth, unit) => {
       const items = await get(id);
       for (const x of items) {
         const np = path.concat(String(x.Id));
-        if (/LESSON/i.test(x.CodeType || '')) out.push({ id: String(x.Id), name: T(x.Title), path: np });
-        else if (depth < 4) await walk(x.Id, np, depth + 1);
+        if (/LESSON/i.test(x.CodeType || '')) out.push({ id: String(x.Id), name: T(x.Title), path: np, unit });
+        else if (depth < 4) await walk(x.Id, np, depth + 1, unit);
       }
     };
-    for (const o of [...unitsSel.options].slice(1)) { try { await walk(o.value, [String(o.value)], 1); } catch (_) { return null; } }
+    for (const o of [...unitsSel.options].slice(1)) { try { await walk(o.value, [String(o.value)], 1, T(o.text)); } catch (_) { return null; } }
     return out.length ? out : null;
   }
   async function openPath() {
