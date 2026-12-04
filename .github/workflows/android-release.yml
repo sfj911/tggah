@@ -36,6 +36,13 @@ jobs:
       - name: Sync
         run: npx cap sync android
 
+      - name: Camera permission (تصوير الأوراق والماسح)
+        run: |
+          M=android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.CAMERA' "$M" || sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />#' "$M"
+          grep -n "permission\|uses-feature" "$M"
+          grep -q 'android.permission.CAMERA' "$M" || { echo "::error::لم تُضف صلاحية الكاميرا"; exit 1; }
+
       - name: Version (رقم الإصدار يزيد مع كل بناء)
         run: |
           sed -i -E "s/versionCode [0-9]+/versionCode ${{ github.run_number }}/" android/app/build.gradle

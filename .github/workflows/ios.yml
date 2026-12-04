@@ -59,6 +59,10 @@ jobs:
           /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" "$P"
           /usr/libexec/PlistBuddy -c "Delete :CFBundleDevelopmentRegion" "$P" 2>/dev/null || true
           /usr/libexec/PlistBuddy -c "Add :CFBundleDevelopmentRegion string ar" "$P"
+          /usr/libexec/PlistBuddy -c "Delete :NSCameraUsageDescription" "$P" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string يستخدم طقّة الكاميرا لتصوير أوراق الطلاب والمستندات وتصحيح الاختبارات الورقية." "$P"
+          /usr/libexec/PlistBuddy -c "Delete :NSPhotoLibraryUsageDescription" "$P" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryUsageDescription string يستخدم طقّة الصور لإرفاق أعمال الطلاب والمستندات." "$P"
 
       - name: App Store Connect API key
         env:
