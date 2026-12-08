@@ -1,0 +1,16 @@
+name: Cert check (فحص شهادات مدرستي ونور)
+on: workflow_dispatch
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Chains
+        run: |
+          for h in schools.madrasati.sa noor.moe.gov.sa; do
+            echo "===== $h"
+            echo | openssl s_client -connect $h:443 -servername $h -showcerts 2>/dev/null > /tmp/$h.txt
+            grep -E "^ *[0-9]+ s:|^ *i:|Verify return code" /tmp/$h.txt
+            awk '/BEGIN CERT/,/END CERT/' /tmp/$h.txt > /tmp/$h.pem
+            csplit -s -z -f /tmp/$h.c /tmp/$h.pem '/-----BEGIN CERTIFICATE-----/' '{*}' || true
+            for c in /tmp/$h.c*; do openssl x509 -in $c -noout -subject -issuer -dates -fingerprint -sha256; echo "AIA:"; openssl x509 -in $c -noout -ext authorityInfoAccess 2>/dev/null; echo ---; done
+          done
