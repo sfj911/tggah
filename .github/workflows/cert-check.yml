@@ -5,12 +5,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Chains
+        shell: bash
         run: |
-          for h in schools.madrasati.sa noor.moe.gov.sa; do
+          set +e
+          for h in schools.madrasati.sa madrasati.sa noor.moe.gov.sa; do
             echo "===== $h"
-            echo | openssl s_client -connect $h:443 -servername $h -showcerts 2>/dev/null > /tmp/$h.txt
-            grep -E "^ *[0-9]+ s:|^ *i:|Verify return code" /tmp/$h.txt
-            awk '/BEGIN CERT/,/END CERT/' /tmp/$h.txt > /tmp/$h.pem
-            csplit -s -z -f /tmp/$h.c /tmp/$h.pem '/-----BEGIN CERTIFICATE-----/' '{*}' || true
-            for c in /tmp/$h.c*; do openssl x509 -in $c -noout -subject -issuer -dates -fingerprint -sha256; echo "AIA:"; openssl x509 -in $c -noout -ext authorityInfoAccess 2>/dev/null; echo ---; done
+            timeout 20 bash -c "echo | openssl s_client -connect $h:443 -servername $h -showcerts" > /tmp/o.txt 2>/tmp/e.txt
+            head -c 600 /tmp/e.txt; echo
+            grep -E "s:|i:|Verify return" /tmp/o.txt | head -12
+            awk '/BEGIN CERT/,/END CERT/' /tmp/o.txt > /tmp/$h.pem
+            n=0; while openssl x509 -noout -subject -issuer -enddate -fingerprint -sha256 -ext authorityInfoAccess 2>/dev/null; do n=$((n+1)); [ $n -gt 5 ] && break; done < <(csplit -s -z -f /tmp/cc /tmp/$h.pem '/BEGIN/' '{*}'; cat /tmp/cc* ; rm -f /tmp/cc*) 
+            timeout 20 curl -sv -o /dev/null https://$h/ 2>&1 | grep -E "issuer|subject|SSL|error|HTTP/" | head -8
           done
