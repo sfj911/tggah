@@ -43,6 +43,23 @@ jobs:
           grep -n "permission\|uses-feature" "$M"
           grep -q 'android.permission.CAMERA' "$M" || { echo "::error::لم تُضف صلاحية الكاميرا"; exit 1; }
 
+      - name: Madrasati certificate (سلسلة شهادة مدرستي ناقصة؛ نضيف الشهادة الوسيطة الرسمية لنطاق madrasati.sa فقط)
+        run: |
+          set -e
+          curl -fsSL -o /tmp/g2.crt http://cacerts.digicert.com/DigiCertGlobalG2TLSRSASHA2562020CA1-1.crt
+          openssl x509 -inform DER -in /tmp/g2.crt -out /tmp/g2.pem 2>/dev/null || cp /tmp/g2.crt /tmp/g2.pem
+          openssl x509 -in /tmp/g2.pem -noout -subject -issuer -enddate -fingerprint -sha256
+          openssl x509 -in /tmp/g2.pem -noout -subject | grep -q "DigiCert Global G2 TLS RSA SHA256 2020 CA1"
+          openssl verify -CAfile /etc/ssl/certs/ca-certificates.crt /tmp/g2.pem
+          R=android/app/src/main/res
+          mkdir -p $R/raw $R/xml
+          cp /tmp/g2.pem $R/raw/madrasati_ca.pem
+          printf '%s\n' '<?xml version="1.0" encoding="utf-8"?>' '<network-security-config>' '  <domain-config>' '    <domain includeSubdomains="true">madrasati.sa</domain>' '    <trust-anchors>' '      <certificates src="system" />' '      <certificates src="@raw/madrasati_ca" />' '    </trust-anchors>' '  </domain-config>' '</network-security-config>' > $R/xml/network_security_config.xml
+          M=android/app/src/main/AndroidManifest.xml
+          grep -q networkSecurityConfig "$M" || sed -i 's#<application#<application android:networkSecurityConfig="@xml/network_security_config"#' "$M"
+          grep -q 'networkSecurityConfig="@xml/network_security_config"' "$M" || { echo "::error::لم يُضف إعداد الشهادات"; exit 1; }
+          cat $R/xml/network_security_config.xml
+
       - name: Version (رقم الإصدار يزيد مع كل بناء)
         run: |
           sed -i -E "s/versionCode [0-9]+/versionCode ${{ github.run_number }}/" android/app/build.gradle
